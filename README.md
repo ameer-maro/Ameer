@@ -1,4 +1,6 @@
 <div align="center">
+  <img src="https://avatars.githubusercontent.com/u/361227894?v=4" alt="Ameer’s GitHub profile picture" width="100">
+  <br><br>
   <img src="logo.svg" alt="Ameer’s blue and cyan A logo" width="150">
 
   <h1>Ameer</h1>
