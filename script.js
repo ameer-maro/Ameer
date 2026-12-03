@@ -274,3 +274,97 @@ if(followerCount){
   }
   loadFollowerCount();
 }
+
+// An ambient constellation layer adds movement without competing with content.
+if (!reduced && !document.querySelector('.constellation-canvas')) {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'constellation-canvas';
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.prepend(canvas);
+  const ctx = canvas.getContext('2d');
+  let stars = [], width = 0, height = 0, raf = 0;
+  const resize = () => {
+    const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+    width = window.innerWidth; height = window.innerHeight;
+    canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+    canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const count = Math.min(72, Math.floor(width * height / 18000));
+    stars = Array.from({length: count}, () => ({x:Math.random()*width,y:Math.random()*height,r:.45+Math.random()*1.35,v:.08+Math.random()*.22,p:Math.random()*6.28}));
+  };
+  const draw = t => {
+    ctx.clearRect(0,0,width,height);
+    for (const s of stars) {
+      s.y -= s.v; if (s.y < -3) { s.y = height + 3; s.x = Math.random()*width; }
+      const alpha = .22 + (Math.sin(t*.001+s.p)+1)*.18;
+      ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+      ctx.fillStyle = `rgba(135,190,255,${alpha})`; ctx.fill();
+    }
+    raf = requestAnimationFrame(draw);
+  };
+  resize(); raf = requestAnimationFrame(draw);
+  window.addEventListener('resize', resize, {passive:true});
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cancelAnimationFrame(raf); else if (!reduced) raf = requestAnimationFrame(draw);
+  });
+}
+
+// Global command palette: press Ctrl/⌘ K to jump to any page or featured project.
+(() => {
+  const items = [
+    ['Home','index.html','⌂'], ['About Me','about.html','01'],
+    ['Achievements','achievements.html','02'], ['My Programs','programs.html','03'],
+    ['My Websites','websites.html','04'], ['AgriPulse','https://agripulse-1.vercel.app/','↗'],
+    ['GitHub projects','https://github.com/ameer-maro?tab=repositories','↗'],
+    ['Ask Prince AI','index.html#prince-ai','✦']
+  ];
+  const overlay = document.createElement('div'); overlay.className = 'command-overlay';
+  overlay.innerHTML = '<section class="command-box" role="dialog" aria-modal="true" aria-label="Quick navigation"><div class="command-title"><span>QUICK NAVIGATION</span><kbd>ESC</kbd></div><label class="command-search"><span aria-hidden="true">⌕</span><input type="search" placeholder="Where do you want to go?" autocomplete="off"></label><div class="command-results" role="listbox"></div><p class="command-hint">Use ↑ ↓ to choose · Enter to open · Ctrl/⌘ K anytime</p></section>';
+  document.body.append(overlay);
+  const input = overlay.querySelector('input'), results = overlay.querySelector('.command-results');
+  let active = 0, visible = [];
+  const render = () => {
+    const q = input.value.trim().toLowerCase();
+    visible = items.filter(([name,url]) => `${name} ${url}`.toLowerCase().includes(q));
+    active = Math.min(active, Math.max(visible.length-1,0)); results.replaceChildren();
+    visible.forEach(([name,url,icon],i) => {
+      const a = document.createElement('a'); a.className = `command-item${i===active?' active':''}`;
+      a.href = url; a.setAttribute('role','option'); a.setAttribute('aria-selected',String(i===active));
+      a.innerHTML = `<span class="command-icon">${icon}</span><span>${name}</span><span class="command-arrow">↗</span>`;
+      a.addEventListener('mouseenter',()=>{active=i;render()}); results.append(a);
+    });
+    if(!visible.length){const empty=document.createElement('p');empty.className='command-empty';empty.textContent='No matching page or project.';results.append(empty);}
+  };
+  const open = () => { overlay.classList.add('open'); input.value=''; render(); setTimeout(()=>input.focus(),30); };
+  const close = () => { overlay.classList.remove('open'); };
+  document.addEventListener('keydown',e=>{
+    if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();open();return;}
+    if(!overlay.classList.contains('open'))return;
+    if(e.key==='Escape'){close();return;}
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();active=(active+(e.key==='ArrowDown'?1:-1)+visible.length)%visible.length;render();}
+    if(e.key==='Enter'&&visible[active])window.location.href=visible[active][1];
+  });
+  input.addEventListener('input',()=>{active=0;render()});
+  overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
+})();
+
+// Contact form prepares a mailto draft in the visitor's own email app.
+(() => {
+  const form = document.getElementById('contact-form');
+  if (!form) return;
+  const message = document.getElementById('contact-message');
+  const count = document.getElementById('contact-count');
+  const note = document.getElementById('contact-note');
+  message.addEventListener('input', () => { count.textContent = `${message.value.length} / 1500`; });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const name = document.getElementById('contact-name').value.trim();
+    const replyTo = document.getElementById('contact-email').value.trim();
+    const lines = [name ? `From: ${name}` : '', replyTo ? `Reply to: ${replyTo}` : '', '', message.value.trim()].filter((line,index) => line || index >= 2);
+    const subject = name ? `Message from ${name}` : 'Hello Ameer';
+    const mailto = `mailto:ameertheprince34@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
+    note.textContent = 'Opening your email app with the message ready. Tap Send there to deliver it.';
+    window.location.href = mailto;
+  });
+})();
